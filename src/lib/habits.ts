@@ -67,3 +67,11 @@ export function longestStreak(
   }
   return best
 }
+
+/** Day order: timed routines by start time, then anytime ones by name. */
+export function byTimeOfDay(
+  a: Pick<Habit, 'startTime' | 'title'>,
+  b: Pick<Habit, 'startTime' | 'title'>,
+) {
+  return (a.startTime ?? '99').localeCompare(b.startTime ?? '99') || a.title.localeCompare(b.title)
+}

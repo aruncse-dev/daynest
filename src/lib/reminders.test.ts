@@ -55,3 +55,42 @@ describe('reminder scheduling', () => {
     expect(dueReminder({ ...water, enabled: false }, at(10, 1))).toBeNull()
   })
 })
+
+describe('nothing missed', () => {
+  const base = {
+    id: 'r',
+    title: 'Pay rent',
+    message: '',
+    emoji: '🏠',
+    kind: 'times' as const,
+    times: ['08:00'],
+    days: [],
+    enabled: true,
+    createdAt: '',
+    updatedAt: '',
+    link: { type: 'task' as const, id: 't' },
+  }
+  it('important linked items get one follow-up an hour later', async () => {
+    const { followUpAfterFiring } = await import('./reminders')
+    const at = new Date(2027, 0, 1, 8, 0)
+    expect(followUpAfterFiring({ ...base, priority: 'high' }, at, false)).toBe(
+      new Date(2027, 0, 1, 9, 0).toISOString(),
+    )
+    expect(followUpAfterFiring({ ...base, priority: 'high' }, at, true)).toBeNull() // only once
+    expect(followUpAfterFiring({ ...base, priority: 'normal' }, at, false)).toBeNull()
+    expect(
+      followUpAfterFiring({ ...base, priority: 'high', link: undefined }, at, false),
+    ).toBeNull()
+  })
+  it('finds an alert from earlier today that never rang', async () => {
+    const { missedToday } = await import('./reminders')
+    const noon = new Date(2027, 0, 1, 12, 0)
+    expect(missedToday(base, noon)?.getHours()).toBe(8)
+    expect(
+      missedToday({ ...base, lastFiredSlot: new Date(2027, 0, 1, 8, 0).toISOString() }, noon),
+    ).toBeNull()
+    expect(missedToday(base, new Date(2027, 0, 1, 8, 5))).toBeNull() // normal path still rings it
+    expect(missedToday(base, new Date(2027, 0, 1, 7, 0))).toBeNull() // not yet today
+    expect(missedToday({ ...base, link: undefined }, noon)).toBeNull() // plain nudges aren't replayed
+  })
+})

@@ -7,7 +7,7 @@ import { compareLocal, type LocalDate } from './date'
 import { eventsBetween } from './events'
 
 export { eventsBetween }
-import { isDueOn } from './habits'
+import { byTimeOfDay, isDueOn } from './habits'
 import { taskAppearsOn } from './recurrence'
 
 export interface DayTask {
@@ -77,6 +77,7 @@ export function useHabitsForDay(date: LocalDate, person: PersonFilter = 'all') {
     return habits
       .filter((h) => isDueOn(h, date))
       .filter((h) => isFor(h, person))
+      .sort(byTimeOfDay)
       .map((habit) => ({ habit, done: done.has(habit.id) }))
   }, [date, person])
 }

@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { db } from '@/db/db'
 import { saveReminder } from '@/db/actions'
 import type { Habit, Profile, Reminder } from '@/db/types'
-import { currentStreak, isDueOn } from '@/lib/habits'
+import { byTimeOfDay, currentStreak, isDueOn } from '@/lib/habits'
 import { describeSchedule } from '@/lib/reminders'
 import { formatTime12 } from '@/lib/date'
 import { usePerson, useProfiles, useSetting, useToday } from '@/lib/hooks'
@@ -87,9 +87,7 @@ function HabitsSection() {
       </Panel>
     )
   const list = data.habits.sort(
-    (a, b) =>
-      Number(b.status === 'active') - Number(a.status === 'active') ||
-      a.title.localeCompare(b.title),
+    (a, b) => Number(b.status === 'active') - Number(a.status === 'active') || byTimeOfDay(a, b),
   )
 
   const renderHabit = (h: Habit) => {

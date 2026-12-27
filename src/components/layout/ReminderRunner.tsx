@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { db } from '@/db/db'
-import { dueReminder } from '@/lib/reminders'
+import { dueReminder, followUpAfterFiring, missedToday } from '@/lib/reminders'
 import { showSystemNotification } from '@/lib/notifications'
 import { DEFAULT_QUIET, isQuietTime, QUIET_KEY, type QuietHours } from '@/lib/quietHours'
 import { chime, vibrate } from '@/lib/sound'
@@ -31,12 +31,22 @@ export function ReminderRunner() {
         const muted = quiet.muteNudges && isQuietTime(quiet, now)
         const rings = await ringsHere()
         const reminders = await db.reminders.filter((r) => r.enabled && rings(r)).toArray()
+        let followUps = false
         for (const r of reminders) {
           const due = dueReminder(r, now)
-          if (!due) continue
+          if (!due) {
+            // rang while nobody could hear it: show it quietly now, if still not done
+            const missed = missedToday(r, now)
+            if (!missed) continue
+            await db.reminders.update(r.id, { lastFiredSlot: missed.toISOString() })
+            if (await linkedStillDue(r)) useUI.getState().pushReminder(r)
+            continue
+          }
+          const followUp = followUpAfterFiring(r, now, due.snooze)
+          followUps ||= !!followUp
           await db.reminders.update(r.id, {
             lastFiredSlot: due.snooze ? r.lastFiredSlot : due.slot.toISOString(),
-            snoozedUntil: null,
+            snoozedUntil: followUp,
           })
           // a habit/to-do reminder stays quiet if the item isn't due today or is already done
           if (r.link && !(await linkedStillDue(r))) continue
@@ -59,6 +69,8 @@ export function ReminderRunner() {
             })
           }
         }
+        // the always-on push needs to know about the follow-up minute too
+        if (followUps) void import('@/lib/push').then((m) => m.syncPush().catch(() => undefined))
       } catch (e) {
         console.warn('Nudge check failed', e)
       } finally {

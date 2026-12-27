@@ -71,6 +71,34 @@ export function dueReminder(r: Reminder, now: Date): DueReason | null {
   return { slot, snooze: false }
 }
 
+/** Important routines / to-dos ring once more this long after their alert if still not done. */
+export const FOLLOW_UP_MS = 60 * 60 * 1000
+
+/**
+ * The snooze to set right after a reminder fires: an important item linked to a routine or
+ * to-do gets one automatic follow-up (skipped if it's done by then). A follow-up never
+ * schedules another.
+ */
+export function followUpAfterFiring(r: Reminder, firedAt: Date, wasSnooze: boolean): string | null {
+  if (wasSnooze || r.priority !== 'high' || !r.link) return null
+  return new Date(firedAt.getTime() + FOLLOW_UP_MS).toISOString()
+}
+
+/**
+ * A slot from earlier today that never rang (phone off, app closed, no push): returned so the
+ * app can show it quietly on opening. Only for alerts tied to a routine or to-do; the caller
+ * still checks the item isn't done.
+ */
+export function missedToday(r: Reminder, now: Date): Date | null {
+  if (!r.enabled || !r.link) return null
+  const slot = lastSlotAtOrBefore(r, now)
+  if (!slot || toLocalDate(slot) !== toLocalDate(now)) return null
+  if (now.getTime() - slot.getTime() <= CATCH_UP_WINDOW_MS) return null // normal path rings it
+  if (r.lastFiredSlot && new Date(r.lastFiredSlot).getTime() >= slot.getTime()) return null
+  if (r.snoozedUntil && new Date(r.snoozedUntil).getTime() > now.getTime()) return null
+  return slot
+}
+
 export function describeSchedule(r: Reminder): string {
   const days =
     r.days.length === 0 || r.days.length === 7

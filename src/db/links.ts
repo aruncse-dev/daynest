@@ -126,6 +126,8 @@ export async function syncTaskReminder(task: Task, before: number | null) {
       people: task.profileIds ?? [],
       emoji: '📝',
       message: task.dueTime ? `Today at ${formatTime12(task.dueTime)}.` : 'On your list for today.',
+      // ⭐ Important: rings through quiet time and once more an hour later if not done
+      priority: task.priority === 'high' ? 'high' : 'normal',
       times: [at],
       days: [],
     },

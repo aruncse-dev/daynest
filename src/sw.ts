@@ -8,6 +8,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { db } from './db/db'
 import { canCompleteFromReminder, completeLinked } from './db/links'
 import { remindersDueAt } from './lib/pushSchedule'
+import { followUpAfterFiring } from './lib/reminders'
 import { syncPush } from './lib/push'
 import { alertOptions } from './lib/notifications'
 import { richReminder } from './lib/notifyRich'
@@ -57,11 +58,31 @@ async function onPush(atMs: number) {
     })
     return
   }
-  for (const r of due.slice(0, 3)) {
+  // more than 3 at once: 2 cards + one that lists the rest (all of them count as shown)
+  const shown = due.length > 3 ? due.slice(0, 2) : due
+  let followUps = false
+  for (const r of due) {
+    const wasSnooze =
+      !!r.snoozedUntil && Math.abs(new Date(r.snoozedUntil).getTime() - atMs) < 60_000
+    const followUp = followUpAfterFiring(r, new Date(atMs), wasSnooze)
+    followUps ||= !!followUp
     await db.reminders.update(r.id, {
-      lastFiredSlot: new Date(atMs).toISOString(),
-      snoozedUntil: null,
+      lastFiredSlot: wasSnooze ? r.lastFiredSlot : new Date(atMs).toISOString(),
+      snoozedUntil: followUp,
     })
+  }
+  if (due.length > shown.length) {
+    const rest = due.slice(shown.length)
+    await self.registration.showNotification(`🔔 ${rest.length} more reminders`, {
+      body: rest.map((r) => `${r.emoji} ${r.title}`).join('\n'),
+      tag: 'reminder-more',
+      icon: '/pwa-192.png',
+      badge: '/pwa-192.png',
+      data: { url: '/' },
+    })
+  }
+  if (followUps) await syncPush({ getReg: async () => self.registration }).catch(() => undefined)
+  for (const r of shown) {
     const canComplete = canCompleteFromReminder(r)
     const rich = await richReminder(r, new Date(atMs))
     const options: ActionNotificationOptions = {
