@@ -149,6 +149,8 @@ export function HabitRow({
 }) {
   const bell = useReminderTimes('habit', habit.id)
   const when = habitWhen(habit)
+  // alert at the routine's own start: one "🔔 8:45 PM" instead of the time twice
+  const bellAtStart = !!habit.startTime && bell === formatTime12(habit.startTime)
   return (
     <div className="flex items-center gap-3">
       <div
@@ -162,7 +164,12 @@ export function HabitRow({
       <div className="min-w-0 flex-1">
         <b className="block truncate text-[13.5px]">{habit.title}</b>
         <small className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted">
-          {when && <b className="font-semibold text-ink/80">{when}</b>}
+          {when && (
+            <b className="inline-flex items-center gap-0.5 font-semibold text-ink/80">
+              {bellAtStart && <Bell size={11} className="text-sage-ink" />}
+              {when}
+            </b>
+          )}
           {habit.targetLabel ? (
             <span>
               {when && '· '}
@@ -173,7 +180,7 @@ export function HabitRow({
           )}
           <OwnerTag ids={habit.profileId ? [habit.profileId] : []} hide={hideOwner} />
           {streak ? <span className="text-amber-ink">· 🔥 {streak}</span> : null}
-          {bell && (
+          {bell && !bellAtStart && (
             <span className="inline-flex items-center gap-1">
               · <BellTag text={bell} />
             </span>

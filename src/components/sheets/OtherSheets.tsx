@@ -151,10 +151,10 @@ export function HabitSheet({
     }
     toast(
       habit
-        ? 'Habit updated — history kept'
+        ? 'Routine updated — history kept'
         : owners.length > 1
           ? `Added for ${owners.length} people`
-          : 'Habit added',
+          : 'Routine added',
       { emoji },
     )
     close()
@@ -162,7 +162,7 @@ export function HabitSheet({
 
   return (
     <Sheet
-      title={habit ? 'Edit habit' : 'New habit'}
+      title={habit ? 'Edit routine' : 'New routine'}
       onClose={close}
       footer={
         <>
@@ -226,7 +226,7 @@ export function HabitSheet({
           </div>
         </Field>
       )}
-      <Field label="Habit">
+      <Field label="Routine">
         <Input
           value={title}
           onChange={(e) => {
@@ -245,7 +245,7 @@ export function HabitSheet({
           habit
             ? undefined
             : people.length > 1
-              ? 'Each person gets their own habit and streak'
+              ? 'Each person gets their own routine and streak'
               : people.length
                 ? undefined
                 : 'Nobody picked: shows under Everyone'
