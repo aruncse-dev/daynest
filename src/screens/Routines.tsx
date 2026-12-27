@@ -235,8 +235,12 @@ function LinkedSection() {
   }, [person])
   if (!rows?.length) return null
   return (
-    <section>
-      <SectionHead title="On habits, to-dos & events" />
+    // folded: each of these already shows its bell on its own routine or to-do
+    <details className="group">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-xl px-1 text-[13px] font-semibold text-muted">
+        <span>Alerts on routines & to-dos ({rows.length})</span>
+        <ChevronRight size={16} className="transition group-open:rotate-90" />
+      </summary>
       <Panel className="!py-1.5">
         {rows.map(({ r, open }) => (
           <button
@@ -262,7 +266,7 @@ function LinkedSection() {
       <p className="mt-2 px-1 text-[11px] text-muted">
         These only ring when the item is due and not done yet. Change them on the item.
       </p>
-    </section>
+    </details>
   )
 }
 

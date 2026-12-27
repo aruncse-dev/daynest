@@ -46,3 +46,20 @@ describe('recurrence', () => {
     ).toBe(false)
   })
 })
+
+describe('every N months', () => {
+  it('repeats every 2 months and yearly, clamped to month end', async () => {
+    const { occursOn, describeRule } = await import('./recurrence')
+    const two = { type: 'monthly' as const, every: 2 }
+    expect(occursOn(two, '2027-01-19', '2027-01-19')).toBe(true)
+    expect(occursOn(two, '2027-01-19', '2027-02-19')).toBe(false)
+    expect(occursOn(two, '2027-01-19', '2027-03-19')).toBe(true)
+    expect(occursOn(two, '2026-11-19', '2027-01-19')).toBe(true) // across the year
+    const yearly = { type: 'monthly' as const, every: 12 }
+    expect(occursOn(yearly, '2027-03-14', '2028-03-14')).toBe(true)
+    expect(occursOn(yearly, '2027-03-14', '2027-04-14')).toBe(false)
+    expect(occursOn({ type: 'monthly' }, '2027-01-30', '2027-02-28')).toBe(true)
+    expect(describeRule(two)).toBe('Every 2 months')
+    expect(describeRule(yearly)).toBe('Yearly')
+  })
+})

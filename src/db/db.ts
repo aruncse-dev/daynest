@@ -15,7 +15,7 @@ import type {
 } from './types'
 
 export const DB_NAME = 'daynest'
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 export const DATA_TABLES = [
   'profiles',
@@ -86,6 +86,8 @@ export class DayNestDB extends Dexie {
       })
     // v3: remember deletions so they can sync between phones (pruned after syncing)
     this.version(3).stores({ tombstones: 'id, deletedAt' })
+    // v4: routines can have a time of day (habit startTime / endTime); no new indexes
+    this.version(4).stores({})
 
     for (const name of DATA_TABLES) {
       // tell the cloud sync something changed (not for per-phone settings or synced-in data)
@@ -119,7 +121,7 @@ export class DayNestDB extends Dexie {
  */
 export function upgradeRecord(table: string, row: Record<string, unknown>, fromVersion: number) {
   if (fromVersion < 2 && (table === 'tasks' || table === 'events')) toPeopleList(row)
-  // v3 only added the tombstones table: records are unchanged
+  // v3 only added the tombstones table; v4 only added optional habit times: records are unchanged
   return row
 }
 

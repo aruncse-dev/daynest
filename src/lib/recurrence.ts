@@ -17,6 +17,8 @@ export function occursOn(rule: RecurrenceRule, start: LocalDate, date: LocalDate
     case 'monthly': {
       const s = parseLocalDate(start)
       const d = parseLocalDate(date)
+      const gap = (d.getFullYear() - s.getFullYear()) * 12 + d.getMonth() - s.getMonth()
+      if (gap % Math.max(1, rule.every ?? 1) !== 0) return false
       const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
       // 31st → clamps to the last day of shorter months
       return d.getDate() === Math.min(s.getDate(), lastDay)
@@ -48,7 +50,11 @@ export function describeRule(rule?: RecurrenceRule | null): string {
     case 'weekly':
       return 'Weekly'
     case 'monthly':
-      return 'Monthly'
+      return rule.every === 12
+        ? 'Yearly'
+        : (rule.every ?? 1) > 1
+          ? `Every ${rule.every} months`
+          : 'Monthly'
     case 'selectedDays': {
       const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
       const order = [1, 2, 3, 4, 5, 6, 0]

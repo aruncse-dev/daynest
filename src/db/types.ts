@@ -24,7 +24,8 @@ export type RecurrenceRule =
   | { type: 'weekdays' }
   | { type: 'selectedDays'; days: number[] } // 0=Sun..6=Sat
   | { type: 'weekly' } // same weekday as dueDate
-  | { type: 'monthly' } // same day-of-month as dueDate (clamped to month end)
+  /** same day-of-month as dueDate (clamped to month end), every `every` months (default 1; 12 = yearly) */
+  | { type: 'monthly'; every?: number }
 
 export interface Task {
   id: string
@@ -66,6 +67,9 @@ export interface Habit {
   /** Weekdays (0=Sun..6=Sat). Empty array = every day. */
   scheduleDays: number[]
   targetLabel?: string
+  /** When in the day (HH:mm, local). None = anytime; start only = at; both = between. */
+  startTime?: string | null
+  endTime?: string | null
   /** Template the habit was created from (e.g. 'phone-free-night'), used for smart prompts. */
   templateKey?: string
   status: HabitStatus

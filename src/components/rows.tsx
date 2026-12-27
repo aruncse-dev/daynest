@@ -4,6 +4,7 @@ import { db } from '@/db/db'
 import type { CalendarEvent, Habit, ReminderLink } from '@/db/types'
 import { toggleHabit, toggleTask } from '@/db/actions'
 import { addLocalDays, formatLocal, formatTime12, todayLocal, type LocalDate } from '@/lib/date'
+import { habitWhen } from '@/lib/habits'
 import type { DayTask } from '@/lib/queries'
 import { describeRule } from '@/lib/recurrence'
 import { eventEmoji } from '@/lib/people'
@@ -147,6 +148,7 @@ export function HabitRow({
   locked?: boolean
 }) {
   const bell = useReminderTimes('habit', habit.id)
+  const when = habitWhen(habit)
   return (
     <div className="flex items-center gap-3">
       <div
@@ -160,7 +162,15 @@ export function HabitRow({
       <div className="min-w-0 flex-1">
         <b className="block truncate text-[13.5px]">{habit.title}</b>
         <small className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted">
-          {habit.targetLabel ?? 'Daily'}
+          {when && <b className="font-semibold text-ink/80">{when}</b>}
+          {habit.targetLabel ? (
+            <span>
+              {when && '· '}
+              {habit.targetLabel}
+            </span>
+          ) : (
+            !when && 'Anytime'
+          )}
           <OwnerTag ids={habit.profileId ? [habit.profileId] : []} hide={hideOwner} />
           {streak ? <span className="text-amber-ink">· 🔥 {streak}</span> : null}
           {bell && (

@@ -20,7 +20,7 @@ import type {
   Reminder,
   ReminderPriority,
 } from '@/db/types'
-import { todayLocal } from '@/lib/date'
+import { formatTime12, todayLocal } from '@/lib/date'
 import { HABIT_TEMPLATES } from '@/lib/templates'
 import { useDefaultPeople } from '@/lib/hooks'
 import { toast, useUI } from '@/store/ui'
@@ -78,7 +78,7 @@ function TimesEditor({
           size="sm"
           onClick={() => onChange([...times, times.length ? '20:00' : '08:00'])}
         >
-          <Plus size={14} /> {times.length ? 'Add another time' : 'Add a reminder'}
+          <Plus size={14} /> {times.length ? 'Add another time' : 'Add an alert'}
         </Button>
       )}
     </div>
@@ -106,12 +106,22 @@ export function HabitSheet({
   )
   const [templateKey, setTemplateKey] = useState(base.templateKey)
   const [times, setTimes] = useState<string[]>(remindTimes ?? [])
+  const [when, setWhen] = useState<'any' | 'at' | 'between'>(
+    base.startTime ? (base.endTime ? 'between' : 'at') : 'any',
+  )
+  const [start, setStart] = useState(base.startTime ?? '08:00')
+  const [end, setEnd] = useState(base.endTime ?? '09:00')
+  const [alertAtStart, setAlertAtStart] = useState(!!remindTimes?.length)
   const [people, setPeople] = useState<string[]>(
     base.profileId !== undefined ? (base.profileId ? [base.profileId] : []) : fallbackPeople,
   )
 
   useEffect(() => {
-    if (habit) void getLinkedReminder('habit', habit.id).then((r) => setTimes(r?.times ?? []))
+    if (habit)
+      void getLinkedReminder('habit', habit.id).then((r) => {
+        setTimes(r?.times ?? [])
+        setAlertAtStart(!!habit.startTime && !!r?.times?.includes(habit.startTime))
+      })
   }, [habit])
 
   const save = async () => {
@@ -128,10 +138,16 @@ export function HabitSheet({
         templateKey,
         profileId: owner,
         scheduleDays: freq === 'daily' ? [] : days,
+        startTime: when === 'any' ? null : start,
+        endTime: when === 'between' ? end : null,
         status: habit?.status ?? 'active',
         archivedAt: habit?.archivedAt ?? null,
       })
-      await syncHabitReminder(saved, times.filter(Boolean))
+      // timed routine: the alert (optional) rings at its start; anytime: up to 3 alert times
+      await syncHabitReminder(
+        saved,
+        when === 'any' ? times.filter(Boolean) : alertAtStart ? [start] : [],
+      )
     }
     toast(
       habit
@@ -251,9 +267,55 @@ export function HabitSheet({
         />
       </Field>
       {freq === 'days' && <DayPicker value={days} onChange={setDays} />}
-      <Field group label="Remind me" hint="Quiet on days you've already done it">
-        <TimesEditor times={times} onChange={setTimes} label="Reminder time" />
+      <Field label="When">
+        <Segmented
+          label="When"
+          value={when}
+          onChange={setWhen}
+          options={[
+            { value: 'any', label: 'Anytime' },
+            { value: 'at', label: 'At' },
+            { value: 'between', label: 'Between' },
+          ]}
+        />
       </Field>
+      {when !== 'any' && (
+        <div className="flex items-center gap-2">
+          <Input
+            type="time"
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
+            aria-label={when === 'at' ? 'Time' : 'From'}
+          />
+          {when === 'between' && (
+            <>
+              <span className="text-muted">to</span>
+              <Input
+                type="time"
+                value={end}
+                onChange={(e) => setEnd(e.target.value)}
+                aria-label="To"
+              />
+            </>
+          )}
+        </div>
+      )}
+      {when === 'any' ? (
+        <Field group label="Alert (optional)" hint="Quiet on days it's already done">
+          <TimesEditor times={times} onChange={setTimes} label="Alert time" />
+        </Field>
+      ) : (
+        <label className="flex items-center justify-between gap-3">
+          <span className="text-sm">
+            Alert me at {formatTime12(start)} <span className="text-muted">(optional)</span>
+          </span>
+          <Toggle
+            checked={alertAtStart}
+            onChange={setAlertAtStart}
+            label={`Alert me at ${formatTime12(start)}`}
+          />
+        </label>
+      )}
     </Sheet>
   )
 }

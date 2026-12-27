@@ -13,6 +13,7 @@ import {
   DayPicker,
   Field,
   Input,
+  Segmented,
   Select,
   Sheet,
   TextArea,
@@ -21,7 +22,14 @@ import {
 import { RemindPicker } from './RemindPicker'
 import { PeoplePicker } from '@/components/PeoplePicker'
 
-type RepeatKey = 'none' | RecurrenceRule['type']
+type RepeatKey = 'none' | RecurrenceRule['type'] | 'months2' | 'months3' | 'yearly'
+const EVERY: Record<string, number> = { months2: 2, months3: 3, yearly: 12 }
+function repeatKeyOf(r?: RecurrenceRule | null): RepeatKey {
+  if (!r) return 'none'
+  if (r.type === 'monthly' && r.every && r.every > 1)
+    return r.every === 12 ? 'yearly' : r.every === 3 ? 'months3' : 'months2'
+  return r.type
+}
 
 export function QuickAddSheet() {
   const close = useUI((s) => s.closeSheet)
@@ -48,7 +56,7 @@ export function QuickAddSheet() {
 
   return (
     <Sheet
-      title="Add a to-do"
+      title="Add"
       onClose={close}
       footer={
         <>
@@ -64,6 +72,21 @@ export function QuickAddSheet() {
         </>
       }
     >
+      <Segmented
+        label="Kind"
+        value="todo"
+        onChange={(v) =>
+          v === 'routine' &&
+          openSheet({
+            type: 'habit',
+            defaults: { title: title.trim() || undefined, profileId: people[0] ?? null },
+          })
+        }
+        options={[
+          { value: 'todo', label: 'To-do' },
+          { value: 'routine', label: 'Routine (every day)' },
+        ]}
+      />
       <Input
         autoFocus
         placeholder="What would you like to do?"
@@ -109,7 +132,7 @@ export function TaskSheet({
   const [important, setImportant] = useState(
     base.priority === 'high' || base.priority === 'important',
   )
-  const [repeat, setRepeat] = useState<RepeatKey>(base.recurrenceRule?.type ?? 'none')
+  const [repeat, setRepeat] = useState<RepeatKey>(repeatKeyOf(base.recurrenceRule))
   const [days, setDays] = useState<number[]>(
     base.recurrenceRule?.type === 'selectedDays' ? base.recurrenceRule.days : [1, 3, 5],
   )
@@ -125,7 +148,9 @@ export function TaskSheet({
     if (!title.trim()) return
     let rule: RecurrenceRule | null = null
     if (repeat === 'selectedDays') rule = { type: 'selectedDays', days }
-    else if (repeat !== 'none') rule = { type: repeat }
+    else if (EVERY[repeat]) rule = { type: 'monthly', every: EVERY[repeat] }
+    else if (repeat !== 'none')
+      rule = { type: repeat as 'daily' | 'weekdays' | 'weekly' | 'monthly' }
     const saved = await saveTask({
       id: task?.id,
       title: title.trim(),
@@ -218,6 +243,9 @@ export function TaskSheet({
           <option value="selectedDays">Selected days…</option>
           <option value="weekly">Weekly</option>
           <option value="monthly">Monthly</option>
+          <option value="months2">Every 2 months</option>
+          <option value="months3">Every 3 months</option>
+          <option value="yearly">Yearly</option>
         </Select>
       </Field>
       {repeat === 'selectedDays' && <DayPicker value={days} onChange={setDays} />}

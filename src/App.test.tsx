@@ -83,7 +83,7 @@ describe('App', () => {
     await screen.findByRole('heading', { level: 1, name: 'Family' })
     await userEvent.click(await screen.findByRole('button', { name: 'Mia' }))
     await userEvent.click(await screen.findByRole('button', { name: /Reading time/ }))
-    expect(screen.getByLabelText('Reminder time 1')).toHaveValue('19:30')
+    expect(screen.getByLabelText('Alert time 1')).toHaveValue('19:30')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     const mia = await db.profiles.filter((p) => p.name === 'Mia').first()
     await waitFor(async () => {

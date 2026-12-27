@@ -45,3 +45,13 @@ describe('habit streaks', () => {
     expect(isDueOn({ ...h, status: 'archived' }, '2026-11-08')).toBe(false)
   })
 })
+
+describe('habitWhen', () => {
+  it('shows anytime, at and between', async () => {
+    const { habitWhen } = await import('./habits')
+    expect(habitWhen({})).toBeNull()
+    expect(habitWhen({ startTime: '20:00' })).toBe('8:00 PM')
+    expect(habitWhen({ startTime: '20:00', endTime: '21:00' })).toBe('8:00–9:00 PM')
+    expect(habitWhen({ startTime: '11:30', endTime: '13:00' })).toBe('11:30 AM–1:00 PM')
+  })
+})

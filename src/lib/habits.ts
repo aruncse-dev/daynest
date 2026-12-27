@@ -1,5 +1,14 @@
 import type { Habit } from '@/db/types'
-import { addLocalDays, compareLocal, weekdayOf, type LocalDate } from './date'
+import { addLocalDays, compareLocal, formatTime12, weekdayOf, type LocalDate } from './date'
+
+/** "8:00–9:00 AM", "8:00 AM", or null for anytime. */
+export function habitWhen(h: Pick<Habit, 'startTime' | 'endTime'>): string | null {
+  if (!h.startTime) return null
+  if (!h.endTime) return formatTime12(h.startTime)
+  const [a, b] = [formatTime12(h.startTime), formatTime12(h.endTime)]
+  const [ta, pa] = a.split(' ')
+  return pa && b.endsWith(' ' + pa) ? `${ta}–${b}` : `${a}–${b}`
+}
 
 export function isScheduledOn(habit: Pick<Habit, 'scheduleDays'>, date: LocalDate): boolean {
   return habit.scheduleDays.length === 0 || habit.scheduleDays.includes(weekdayOf(date))
