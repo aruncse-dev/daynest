@@ -59,6 +59,11 @@ export function HabitDetailSheet({ habitId }: { habitId: string }) {
         </Button>
       }
     >
+      {habit.description && (
+        <p className="whitespace-pre-line rounded-xl bg-surface2 px-3 py-2.5 text-sm">
+          {habit.description}
+        </p>
+      )}
       <div className="grid grid-cols-3 gap-2 text-center">
         {[
           [`🔥 ${cur}`, 'Current streak'],

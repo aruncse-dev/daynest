@@ -1,6 +1,8 @@
 import { DATA_TABLES, SCHEMA_VERSION, db, upgradeRecord, type DataTableName } from '@/db/db'
 import { nowIso, todayLocal } from './date'
 import { uuid } from './id'
+import { SETTING_ONBOARDED } from '@/db/keys'
+import { ASK_WHO_KEY, ME_KEY } from './me'
 
 export const BACKUP_FORMAT = 'daynest-backup'
 export const BACKUP_FORMAT_VERSION = 1
@@ -191,19 +193,40 @@ export function validateBackup(text: string): ValidationResult {
   return { ok: true, backup: { ...(b as BackupFile), tables }, summary, warnings }
 }
 
+/** This phone's own settings: a replace import keeps them (Google link, who "Me" is, setup done). */
+const KEEP_ON_REPLACE = new Set([...LOCAL_ONLY_SETTINGS, SETTING_ONBOARDED])
+
 /**
  * Import inside a single transaction: either everything is written or nothing is.
- * `replace` clears existing data first; `merge` upserts by id (backup wins on conflicts).
+ * `replace` makes this phone's data exactly the backup's: records missing from the backup are
+ * deleted *as deletions* (so a family copy in Google and the family's other phones drop them
+ * too, instead of syncing them back), and this phone's own settings are kept.
+ * `merge` upserts by id (backup wins on conflicts).
  */
 export async function importBackup(backup: BackupFile, mode: 'replace' | 'merge') {
   const tables = DATA_TABLES.map((t) => db.table(t))
-  await db.transaction('rw', tables, async () => {
-    if (mode === 'replace') for (const t of tables) await t.clear()
+  await db.transaction('rw', [...tables, db.tombstones], async () => {
+    if (mode === 'replace')
+      for (const name of DATA_TABLES) {
+        const key = KEY_FIELD[name]
+        const keep = new Set(
+          ((backup.tables[name] ?? []) as Record<string, unknown>[]).map((r) => String(r[key])),
+        )
+        const existing = (await db.table(name).toCollection().primaryKeys()) as string[]
+        const gone = existing.filter(
+          (k) => !keep.has(k) && !(name === 'settings' && KEEP_ON_REPLACE.has(k)),
+        )
+        // per-record deletes write tombstones (the deleting hook); clear() would not
+        await db.table(name).bulkDelete(gone)
+        // what the backup brings back must not be held down by an older deletion
+        if (name !== 'settings' && keep.size)
+          await db.tombstones.bulkDelete([...keep].map((k) => `${name}:${k}`))
+      }
     for (const name of DATA_TABLES) {
       const rows = backup.tables[name] as Record<string, unknown>[] | undefined
       if (!rows?.length) continue
       const filtered =
-        name === 'settings' ? rows.filter((r) => !LOCAL_ONLY_SETTINGS.has(r.key as string)) : rows
+        name === 'settings' ? rows.filter((r) => !KEEP_ON_REPLACE.has(r.key as string)) : rows
       if (mode === 'merge' && (name === 'habitEntries' || name === 'taskOccurrences')) {
         // keep the unique [parent+localDate] constraint intact when merging
         const parent = name === 'habitEntries' ? 'habitId' : 'taskId'
@@ -221,6 +244,19 @@ export async function importBackup(backup: BackupFile, mode: 'replace' | 'merge'
       await db.table(name).bulkPut(filtered)
     }
   })
+  await forgetMissingMe()
+}
+
+/**
+ * "Me" on this phone points at a person who no longer exists (a replace import, or the family
+ * copy was rebuilt): forget it, and with several people ask once "Who are you?".
+ */
+export async function forgetMissingMe() {
+  const me = (await db.settings.get(ME_KEY))?.value as string | undefined
+  if (!me || (await db.profiles.get(me))) return
+  await db.settings.delete(ME_KEY)
+  if ((await db.profiles.filter((p) => !p.archivedAt).count()) > 1)
+    await db.settings.put({ key: ASK_WHO_KEY, value: true, updatedAt: nowIso() })
 }
 
 export function downloadJson(data: unknown, filename: string) {

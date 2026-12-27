@@ -234,6 +234,81 @@ describe('export / import', () => {
     await importBackup(r.backup, 'merge')
     expect((await db.tasks.toArray()).map((t) => t.id).sort()).toEqual(['keep', 'new'])
   })
+  it('replace drops old records as deletions (so the family copy drops them too) and keeps this phone’s settings', async () => {
+    await saveTask({
+      id: 'old',
+      title: 'Old',
+      priority: 'normal',
+      category: 'Home',
+      status: 'open',
+    })
+    await saveTask({
+      id: 'both',
+      title: 'Was here',
+      priority: 'normal',
+      category: 'Home',
+      status: 'open',
+    })
+    await db.tombstones.put({
+      id: 'tasks:back',
+      table: 'tasks',
+      recordId: 'back',
+      deletedAt: '2026-01-01T00:00:00Z',
+    })
+    await db.settings.bulkPut([
+      { key: 'cloudSheetId', value: 'sheet1', updatedAt: '' },
+      { key: 'onboarded', value: true, updatedAt: '' },
+      { key: 'meProfileId', value: 'gone-person', updatedAt: '' },
+      { key: 'quietHours', value: { on: true }, updatedAt: '' },
+    ])
+    const r = validateBackup(
+      JSON.stringify({
+        format: 'daynest-backup',
+        formatVersion: 1,
+        schemaVersion: 3,
+        tables: {
+          profiles: [
+            { id: 'p1', name: 'Me', avatar: 'M', color: '#eee', isPrimary: true },
+            { id: 'p2', name: 'Mom', avatar: 'M', color: '#eee' },
+          ],
+          tasks: [
+            {
+              id: 'both',
+              title: 'From plan',
+              priority: 'normal',
+              category: 'Home',
+              status: 'open',
+            },
+            {
+              id: 'back',
+              title: 'Back again',
+              priority: 'normal',
+              category: 'Home',
+              status: 'open',
+            },
+          ],
+        },
+      }),
+    )
+    if (!r.ok) throw new Error('invalid')
+    await importBackup(r.backup, 'replace')
+    expect((await db.tasks.toArray()).map((t) => t.title).sort()).toEqual([
+      'Back again',
+      'From plan',
+    ])
+    await new Promise((ok) => setTimeout(ok, 30)) // tombstones are written after the commit
+    const stones = (await db.tombstones.toArray()).map((t) => t.id)
+    expect(stones).toContain('tasks:old') // the old to-do leaves the family copy too
+    expect(stones).not.toContain('tasks:back') // what the plan brings back stays
+    expect(stones).not.toContain('tasks:both')
+    // this phone's own settings stay: Google link and finished setup; shared ones are replaced
+    expect((await db.settings.get('cloudSheetId'))?.value).toBe('sheet1')
+    expect((await db.settings.get('onboarded'))?.value).toBe(true)
+    expect(await db.settings.get('quietHours')).toBeUndefined()
+    // "Me" pointed at someone no longer there: forgotten, and the phone asks who it is
+    expect(await db.settings.get('meProfileId')).toBeUndefined()
+    expect((await db.settings.get('askWhoAmI'))?.value).toBe(true)
+  })
   it('an interrupted import leaves existing data untouched', async () => {
     await saveTask({
       id: 'keep',

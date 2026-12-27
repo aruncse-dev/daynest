@@ -31,6 +31,7 @@ import {
   trace,
 } from './google'
 import { syncOnce } from './sync'
+import { forgetMissingMe } from '@/lib/backup'
 import { clearInvite, inviteLink, type Invite } from './invite'
 import { ASK_WHO_KEY, ME_KEY, RING_KEY } from '@/lib/me'
 
@@ -75,6 +76,8 @@ async function syncWithNow(sheet: string, code: string) {
   const keys = await keysFor(sheet, code, meta.salt)
   if (!(await keysMatch(keys, meta.check))) throw new Error('Wrong key code')
   const r = await syncOnce(db, store, keys)
+  // the family list was rebuilt on another phone: this phone asks again who it is
+  if (r.pulled) await forgetMissingMe()
   await setSetting(CLOUD_LAST, new Date().toISOString())
   // another phone runs a newer DayNest: its newest changes wait here until this one updates
   await setSetting(
