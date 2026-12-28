@@ -38,20 +38,7 @@ describe('App', () => {
     // optional family step: add a child
     await userEvent.click(screen.getByRole('button', { name: /\+ Child/ }))
     await userEvent.type(screen.getByLabelText('Child name'), 'Mia')
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
-    await userEvent.click(screen.getByRole('button', { name: /Body basics/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Next' })) // rhythm defaults
-    expect(screen.getByText("Here's what we suggest")).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: /No phone after 10 PM/ })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    )
-    expect(screen.getByRole('checkbox', { name: /Go for a walk/ })).toHaveAttribute(
-      'aria-checked',
-      'false',
-    )
-    await userEvent.click(screen.getByRole('button', { name: /Create \d+ items/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
     await userEvent.click(await screen.findByRole('button', { name: /Let's go/ }))
 
     expect(
@@ -59,14 +46,9 @@ describe('App', () => {
     ).toBeInTheDocument()
     expect(await db.profiles.count()).toBe(2)
     expect((await db.profiles.filter((p) => p.name === 'Mia').first())?.role).toBe('child')
-    expect(await db.habits.filter((h) => h.templateKey === 'phone-free-night').count()).toBe(1)
-    // health habits are never pre-ticked
-    expect(
-      await db.habits.filter((h) => ['walk', 'exercise'].includes(h.templateKey ?? '')).count(),
-    ).toBe(0)
-    // "Plan tomorrow" habit comes with its own reminder
-    const plan = await db.habits.filter((h) => h.templateKey === 'plan-tomorrow').first()
-    expect(await db.reminders.filter((r) => r.link?.id === plan?.id).count()).toBe(1)
+    // nothing is pre-made: the family starts empty and adds its own
+    expect(await db.habits.count()).toBe(0)
+    expect(await db.reminders.count()).toBe(0)
     expect(screen.getByRole('link', { name: /Family/ })).toBeInTheDocument()
 
     // quick add a to-do from Today

@@ -5,7 +5,7 @@ import { db } from '@/db/db'
 import type { Profile } from '@/db/types'
 import { nowIso } from '@/lib/date'
 import { useMembers, useProfiles, useSetting } from '@/lib/hooks'
-import { ASK_WHO_KEY, ME_KEY, RING_KEY, type RingFor } from '@/lib/me'
+import { ASK_WHO_KEY, ME_KEY } from '@/lib/me'
 import {
   CLOUD_SHEET,
   familyShares,
@@ -40,7 +40,7 @@ import {
   IconShare,
   IconWarning,
 } from './icons'
-import { Avatar, Button, Field, Input, Segmented, Sheet, Toggle, cx } from './ui'
+import { Avatar, Button, Field, Input, Sheet, Toggle, cx } from './ui'
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -113,7 +113,6 @@ export function FamilySharingSheet({
 }) {
   const { on } = useCloud()
   const members = useMembers()
-  const ring = useSetting<RingFor>(RING_KEY, 'all')
   const [shares, setShares] = useState<Share[] | null>(null)
   const [inviting, setInviting] = useState(!!person)
   const [who, setWho] = useState<string | null>(person?.id ?? null)
@@ -245,25 +244,12 @@ export function FamilySharingSheet({
               ))
             )}
           </div>
-          <Button onClick={() => setInviting(true)}>
-            <IconInvite className="text-lg" /> Invite someone
-          </Button>
+          <ul className="grid gap-2">
+            <Line icon={<IconInvite />} text="To invite: Family → their name → Invite" />
+          </ul>
         </div>
       )}
 
-      {!person && (
-        <Field group label="Reminders on this phone">
-          <Segmented
-            label="Reminders on this phone"
-            value={ring}
-            onChange={(v) => setSetting(RING_KEY, v)}
-            options={[
-              { value: 'all', label: 'Everyone’s' },
-              { value: 'mine', label: 'Mine + shared' },
-            ]}
-          />
-        </Field>
-      )}
       {err && (
         <p className="flex items-center gap-1.5 rounded-xl bg-amber-soft p-3 text-xs text-amber-ink">
           <IconWarning className="text-base" /> {err}

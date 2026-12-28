@@ -11,54 +11,29 @@ import { JoinFlow } from '@/components/FamilyShare'
 import { useEffect, useState, type ReactNode } from 'react'
 import { IconCloud, IconJoin, IconPhone, IconPlay } from '@/components/icons'
 import { useNavigate } from 'react-router-dom'
-import { Check } from 'lucide-react'
 import { setSetting } from '@/db/actions'
 import { SETTING_ONBOARDED } from '@/db/keys'
-import { addMembers, applySuggestions, ensureProfile } from '@/db/setup'
+import { addMembers, ensureProfile } from '@/db/setup'
 import { ROLES, type FamilyRole } from '@/lib/family'
-import { suggest, type SetupAnswers, type Suggestion } from '@/lib/suggest'
-import { FOCUS_AREAS, type FocusArea } from '@/lib/templates'
-import { useMembers, usePrimaryProfile, useSetting } from '@/lib/hooks'
+import { useMembers, usePrimaryProfile } from '@/lib/hooks'
 import { AnimatedBackground } from '@/components/layout/AnimatedBackground'
-import { Button, Input, Toggle, cx } from '@/components/ui'
+import { Button, Input, cx } from '@/components/ui'
 import { Tour } from '@/components/Tour'
 
-type Step = 'welcome' | 'you' | 'family' | 'focus' | 'rhythm' | 'pick' | 'done'
+type Step = 'welcome' | 'you' | 'family' | 'done'
 const ME_AVATARS = ['🙂', '😊', '👩', '👨', '🧔', '👱‍♀️']
-const VALID = new Set(FOCUS_AREAS.map((f) => f.key))
 
 export function Setup({ onboarding = false }: { onboarding?: boolean }) {
   const navigate = useNavigate()
   const me = usePrimaryProfile()
-  const saved = useSetting<SetupAnswers | null>('setupAnswers', null)
-  const steps: Step[] = [
-    ...(onboarding ? (['welcome'] as Step[]) : []),
-    'you',
-    'family',
-    'focus',
-    'rhythm',
-    'pick',
-    'done',
-  ]
+  const steps: Step[] = [...(onboarding ? (['welcome'] as Step[]) : []), 'you', 'family', 'done']
   const [step, setStep] = useState<Step>(steps[0])
   const [tour, setTour] = useState(false)
   const [name, setName] = useState(me?.name ?? '')
   const [avatar, setAvatar] = useState(me?.avatar ?? '')
-  const [areas, setAreas] = useState<FocusArea[]>(
-    (saved?.areas ?? ['organised', 'digital']).filter((a) => VALID.has(a)),
-  )
-  const [wake, setWake] = useState(saved?.wake ?? '06:30')
-  const [phoneFree, setPhoneFree] = useState(saved ? !!saved.phoneFreeAt : true)
-  const [phoneFreeAt, setPhoneFreeAt] = useState(saved?.phoneFreeAt ?? '22:00')
-  const [picked, setPicked] = useState<Set<string> | null>(null)
   const [busy, setBusy] = useState(false)
   const members = useMembers()
   const [drafts, setDrafts] = useState<{ name: string; role: FamilyRole }[]>([])
-  const [created, setCreated] = useState(0)
-
-  const answers: SetupAnswers = { areas, wake, phoneFreeAt: phoneFree ? phoneFreeAt : null }
-  const suggestions = suggest(answers) // cheap and pure
-  const chosen = picked ?? new Set(suggestions.filter((s) => s.recommended).map((s) => s.id))
   const idx = steps.indexOf(step)
   const go = (d: number) => setStep(steps[Math.max(0, Math.min(steps.length - 1, idx + d))])
 
@@ -66,14 +41,9 @@ export function Setup({ onboarding = false }: { onboarding?: boolean }) {
     setBusy(true)
     try {
       const meId = await ensureProfile(name, avatar)
+      void meId
       await addMembers(drafts)
-      setCreated(
-        await applySuggestions(
-          suggestions.filter((s) => chosen.has(s.id)),
-          answers,
-          meId,
-        ),
-      )
+      // nothing is pre-made: people add their own routines and to-dos with ＋
       setStep('done')
     } finally {
       setBusy(false)
@@ -211,90 +181,6 @@ export function Setup({ onboarding = false }: { onboarding?: boolean }) {
               </div>
             </StepShell>
           )}
-          {step === 'focus' && (
-            <StepShell
-              emoji="🎯"
-              title="What would help you most?"
-              sub="Pick one or more. We'll suggest a few simple habits and reminders."
-            >
-              <div className="grid grid-cols-2 gap-2">
-                {FOCUS_AREAS.map((f) => {
-                  const on = areas.includes(f.key)
-                  return (
-                    <button
-                      key={f.key}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => {
-                        setAreas(on ? areas.filter((a) => a !== f.key) : [...areas, f.key])
-                        setPicked(null)
-                      }}
-                      className={cx(
-                        'relative rounded-2xl border p-3 text-left transition active:scale-[.97]',
-                        on ? 'border-sage bg-sage-soft' : 'border-line bg-surface',
-                      )}
-                    >
-                      {on && (
-                        <Check size={16} className="absolute right-2.5 top-2.5 text-sage-ink" />
-                      )}
-                      <div className="text-2xl">{f.emoji}</div>
-                      <div className="mt-1 text-sm font-bold">{f.label}</div>
-                      <div className="text-[11px] text-muted">{f.hint}</div>
-                    </button>
-                  )
-                })}
-              </div>
-            </StepShell>
-          )}
-          {step === 'rhythm' && (
-            <StepShell
-              emoji="⏰"
-              title="Your daily rhythm"
-              sub="So reminders arrive at the right moments."
-            >
-              <div className="grid gap-3">
-                <label className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3">
-                  <span className="text-sm font-semibold">☀️ I usually wake up at</span>
-                  <Input
-                    type="time"
-                    value={wake}
-                    onChange={(e) => e.target.value && setWake(e.target.value)}
-                    className="!w-32"
-                  />
-                </label>
-                <div className="rounded-2xl bg-gradient-to-br from-[#2f3d63] to-[#1c2640] p-4 text-white">
-                  <div className="flex items-center gap-3">
-                    <span className="text-3xl anim-sway">🌙</span>
-                    <span className="flex-1 text-sm font-semibold">
-                      No phone after a set time at night
-                    </span>
-                    <Toggle
-                      checked={phoneFree}
-                      onChange={(v) => {
-                        setPhoneFree(v)
-                        setPicked(null)
-                      }}
-                      label="Phone-free nights"
-                    />
-                  </div>
-                  {phoneFree && (
-                    <label className="mt-3 flex items-center justify-between gap-3 text-sm">
-                      <span className="text-white/80">Phone down at</span>
-                      <Input
-                        type="time"
-                        value={phoneFreeAt}
-                        onChange={(e) => e.target.value && setPhoneFreeAt(e.target.value)}
-                        className="!w-32 !border-white/20 !bg-white/10 !text-white"
-                      />
-                    </label>
-                  )}
-                </div>
-              </div>
-            </StepShell>
-          )}
-          {step === 'pick' && (
-            <PickStep suggestions={suggestions} chosen={chosen} onChange={setPicked} />
-          )}
           {step === 'done' && (
             <div className="grid h-full place-items-center text-center">
               <div>
@@ -305,7 +191,7 @@ export function Setup({ onboarding = false }: { onboarding?: boolean }) {
                 </div>
                 <h1 className="text-3xl font-bold tracking-tight">You're all set!</h1>
                 <p className="mt-2 text-muted">
-                  {created} habits, reminders and to-dos are ready. Change anything, anytime.
+                  Add your first routine or to-do with ＋. Keep it to a few that matter.
                 </p>
                 <Button className="mt-8 w-full" onClick={enterApp}>
                   Let's go 🌿
@@ -321,9 +207,9 @@ export function Setup({ onboarding = false }: { onboarding?: boolean }) {
                 Back
               </Button>
             )}
-            {step === 'pick' ? (
+            {step === 'family' ? (
               <Button className="flex-1" disabled={busy} onClick={finish}>
-                {chosen.size ? `Create ${chosen.size} items ✨` : 'Skip — start empty'}
+                {drafts.some((d) => d.name.trim()) ? 'Done' : 'Skip for now'}
               </Button>
             ) : (
               <Button
@@ -331,7 +217,7 @@ export function Setup({ onboarding = false }: { onboarding?: boolean }) {
                 disabled={step === 'you' && !name.trim()}
                 onClick={() => go(1)}
               >
-                {step === 'family' && !drafts.some((d) => d.name.trim()) ? 'Skip for now' : 'Next'}
+                Next
               </Button>
             )}
           </div>
@@ -473,89 +359,5 @@ function ModeButton({
       </span>
       <span className="text-lg text-muted">›</span>
     </button>
-  )
-}
-
-const KIND_LABEL = { habit: 'Habit', nudge: 'Reminder', task: 'Repeating to-do' }
-const AREA_NOTE: Partial<Record<FocusArea, string>> = {
-  health:
-    "Only pick what already suits you. DayNest doesn't give health advice; ask a doctor before starting something new.",
-  calm: 'Simple ideas, not instructions. Make them your own.',
-}
-
-function PickStep({
-  suggestions,
-  chosen,
-  onChange,
-}: {
-  suggestions: Suggestion[]
-  chosen: Set<string>
-  onChange: (s: Set<string>) => void
-}) {
-  const toggle = (id: string) => {
-    const next = new Set(chosen)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    onChange(next)
-  }
-  const groups = FOCUS_AREAS.map((f) => ({
-    ...f,
-    items: suggestions.filter((s) => s.area === f.key),
-  })).filter((g) => g.items.length)
-  return (
-    <StepShell
-      emoji="✨"
-      title="Here's what we suggest"
-      sub="A few are ticked to start. Untick anything that doesn't fit — you can add more later."
-    >
-      <div className="grid gap-4">
-        {groups.map((g) => (
-          <section key={g.key}>
-            <h2 className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">
-              {g.emoji} {g.label}
-            </h2>
-            {AREA_NOTE[g.key] && (
-              <p className="mb-1.5 text-[11px] text-muted">{AREA_NOTE[g.key]}</p>
-            )}
-            <div className="grid gap-1.5">
-              {g.items.map((s) => {
-                const on = chosen.has(s.id)
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    role="checkbox"
-                    aria-checked={on}
-                    onClick={() => toggle(s.id)}
-                    className={cx(
-                      'flex items-center gap-3 rounded-2xl border p-2.5 text-left transition',
-                      on ? 'border-sage bg-surface' : 'border-line bg-surface/60',
-                    )}
-                  >
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface2 text-xl">
-                      {s.emoji}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">{s.title}</span>
-                      <span className="block truncate text-[11px] text-muted">
-                        {KIND_LABEL[s.kind]} · {s.detail}
-                      </span>
-                    </span>
-                    <span
-                      className={cx(
-                        'grid size-6 shrink-0 place-items-center rounded-lg border-[1.5px] transition',
-                        on ? 'border-sage bg-sage text-white' : 'border-[#cbd4c9]',
-                      )}
-                    >
-                      {on && <Check size={14} strokeWidth={3} />}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-        ))}
-      </div>
-    </StepShell>
   )
 }

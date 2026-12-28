@@ -697,7 +697,9 @@ function ImportDialog({
 /** The last Google sign-in steps on this phone (no emails or tokens): for a screenshot. */
 function SignInLog() {
   const [steps] = useState(signInTrace)
-  if (!steps.length) return null
+  // only worth showing when the last sign-in didn't finish
+  const last = steps[steps.length - 1]?.[1] ?? ''
+  if (!steps.length || /(ready|signed in|done)/.test(last)) return null
   return (
     <details className="rounded-[18px] border border-line bg-surface px-3.5 py-2.5 text-xs">
       <summary className="cursor-pointer font-semibold text-muted">Google sign-in log</summary>
